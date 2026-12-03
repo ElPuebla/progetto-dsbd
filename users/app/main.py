@@ -1,0 +1,87 @@
+
+from fastapi import Depends, FastAPI, HTTPException, Response
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.db import Base, engine, get_session
+from app.models import User
+from app.schemas import UserIn, UserOut
+
+
+# Create missing database tables
+Base.metadata.create_all(bind=engine)
+
+app = FastAPI(title="users")
+
+
+# 1. Register a new user
+@app.post("/users", response_model=UserOut, status_code=201)
+def create_user(data: UserIn, session: Session = Depends(get_session)):
+    user = User(email=str(data.email).lower())
+    session.add(user)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="email already registered")
+    session.refresh(user)
+    return user
+
+
+#1. preso spunto dal prof
+@app.post("/users", response_model=UserOut, status_code=201)
+def create_user(data: UserIn, session: Session = Depends(get_session)):
+    user = User(**data.model_dump())
+    session.add(user)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="email already registered")
+    session.refresh(user)
+    session.commit()
+    return user
+
+
+
+
+# 2. Check if a user exists
+@app.get("/users/{email}", response_model=UserOut)
+def get_user(email: str,session: Session = Depends(get_session)):
+    user = session.scalars(select(User).where(User.email == email.lower())).first()
+    if user is None:
+        raise HTTPException(status_code=404,detail="user not found")
+    return user
+
+#2. preso spunto dal prof
+@app.get("/users/{id}", response_model=UserOut)
+def get_user(id: int,session: Session = Depends(get_session)):
+    user = session.get(User, id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    return user
+
+
+
+
+
+
+# 3. Deactivate a user (FATTO DA CHAT)
+@app.delete("/users/{email}", status_code=204)
+def delete_user(email: str,session: Session = Depends(get_session)):
+    user = session.scalars(select(User).where(User.email == email.lower())).first()
+    if user is None:
+        raise HTTPException(status_code=404,detail="user not found")
+    user.active = False
+    session.commit()
+    return Response(status_code=204)
+
+#3. preso spunto dal prof
+@app.delete("/users/{id}", status_code=204)
+def delete_user(id: int,session: Session = Depends(get_session)):
+    user = session.get(User, id)
+    if users is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    session.delete(user)                       # a DELETE, at the commit
+    session.commit()
