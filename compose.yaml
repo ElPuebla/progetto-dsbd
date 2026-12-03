@@ -1,0 +1,152 @@
+# Paper trading: users, market-data, portfolio e orders, ognuno con il suo MySQL
+name: paper-trading
+
+services:
+  users:
+    build: ./users                       # contesto di build, con ./users/Dockerfile
+    image: users:1.0
+    ports:
+      - "8001:8001"
+    environment:
+      DATABASE_URL: mysql+pymysql://app:${DB_PASSWORD}@db-users:3306/users
+    networks:
+      - default                          # con gli altri servizi, che lo chiamano
+      - users-db                         # con il suo database
+    depends_on:
+      db-users:
+        condition: service_healthy       # aspetta l'health check di db-users
+    restart: on-failure                  # il database può ancora cadere dopo
+
+  market-data:
+    build: ./market-data
+    image: market-data:1.0
+    ports:
+      - "8002:8002"
+    environment:
+      DATABASE_URL: mysql+pymysql://app:${DB_PASSWORD}@db-market-data:3306/market_data
+      TWELVE_DATA_API_KEY: ${TWELVE_DATA_API_KEY:-}   # la chiave della fonte esterna, da .env
+    networks:
+      - default
+      - market-data-db
+    depends_on:
+      db-market-data:
+        condition: service_healthy
+    restart: on-failure
+
+  portfolio:
+    build: ./portfolio
+    image: portfolio:1.0
+    ports:
+      - "8003:8003"                      # HTTP; la gRPC (50051) resta interna alla rete
+    environment:
+      DATABASE_URL: mysql+pymysql://app:${DB_PASSWORD}@db-portfolio:3306/portfolio
+      USERS_URL: http://users:8001       # il nome del servizio, risolto sulla rete default
+    networks:
+      - default
+      - portfolio-db
+    depends_on:
+      db-portfolio:                      # users è chiamato a ogni richiesta, non all'avvio
+        condition: service_healthy
+    restart: on-failure
+
+  orders:
+    build: ./orders
+    image: orders:1.0
+    ports:
+      - "8004:8004"
+    environment:
+      DATABASE_URL: mysql+pymysql://app:${DB_PASSWORD}@db-orders:3306/orders
+      MARKET_DATA_URL: http://market-data:8002
+      PORTFOLIO_GRPC_ADDRESS: portfolio:50051
+    networks:
+      - default
+      - orders-db
+    depends_on:
+      db-orders:
+        condition: service_healthy
+    restart: on-failure
+
+  db-users:
+    image: mysql:8
+    environment:
+      MYSQL_DATABASE: users
+      MYSQL_USER: app
+      MYSQL_PASSWORD: ${DB_PASSWORD:?imposta DB_PASSWORD in .env}   # errore se manca o è vuota
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - users-data:/var/lib/mysql
+    networks:
+      - users-db                         # non su default: gli altri servizi non lo raggiungono
+    healthcheck:
+      # -h 127.0.0.1: via TCP, così il server temporaneo del primo avvio non conta come pronto
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s                       # ogni quanto gira il test
+      timeout: 3s                        # quanto può durare un test
+      retries: 10                        # fallimenti di fila prima di unhealthy
+      start_period: 20s                  # i fallimenti in questo tempo non contano
+
+  db-market-data:
+    image: mysql:8
+    environment:
+      MYSQL_DATABASE: market_data        # trattino basso: in MySQL il trattino richiede le virgolette
+      MYSQL_USER: app
+      MYSQL_PASSWORD: ${DB_PASSWORD:?imposta DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - market-data-data:/var/lib/mysql
+    networks:
+      - market-data-db
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  db-portfolio:
+    image: mysql:8
+    environment:
+      MYSQL_DATABASE: portfolio
+      MYSQL_USER: app
+      MYSQL_PASSWORD: ${DB_PASSWORD:?imposta DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - portfolio-data:/var/lib/mysql
+    networks:
+      - portfolio-db
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  db-orders:
+    image: mysql:8
+    environment:
+      MYSQL_DATABASE: orders
+      MYSQL_USER: app
+      MYSQL_PASSWORD: ${DB_PASSWORD:?imposta DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - orders-data:/var/lib/mysql
+    networks:
+      - orders-db
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+networks:                                # default viene creata comunque
+  users-db:
+  market-data-db:
+  portfolio-db:
+  orders-db:
+
+volumes:
+  users-data:
+  market-data-data:
+  portfolio-data:
+  orders-data:

@@ -81,7 +81,7 @@ def delete_user(email: str,session: Session = Depends(get_session)):
 @app.delete("/users/{id}", status_code=204)
 def delete_user(id: int,session: Session = Depends(get_session)):
     user = session.get(User, id)
-    if users is None:
+    if user is None:
         raise HTTPException(status_code=404, detail="user not found")
     session.delete(user)                       # a DELETE, at the commit
     session.commit()
