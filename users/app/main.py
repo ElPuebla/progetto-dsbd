@@ -15,7 +15,7 @@ Base.metadata.create_all(bind=engine)
 app = FastAPI(title="users")
 
 
-# 1. Register a new user
+"""# 1. Register a new user
 @app.post("/users", response_model=UserOut, status_code=201)
 def create_user(data: UserIn, session: Session = Depends(get_session)):
     user = User(email=str(data.email).lower())
@@ -26,7 +26,7 @@ def create_user(data: UserIn, session: Session = Depends(get_session)):
         session.rollback()
         raise HTTPException(status_code=409, detail="email already registered")
     session.refresh(user)
-    return user
+    return user"""
 
 
 #1. preso spunto dal prof
@@ -46,13 +46,13 @@ def create_user(data: UserIn, session: Session = Depends(get_session)):
 
 
 
-# 2. Check if a user exists
+""" 2. Check if a user exists
 @app.get("/users/{email}", response_model=UserOut)
 def get_user(email: str,session: Session = Depends(get_session)):
     user = session.scalars(select(User).where(User.email == email.lower())).first()
     if user is None:
         raise HTTPException(status_code=404,detail="user not found")
-    return user
+    return user"""
 
 #2. preso spunto dal prof
 @app.get("/users/{id}", response_model=UserOut)
@@ -66,7 +66,7 @@ def get_user(id: int,session: Session = Depends(get_session)):
 
 
 
-
+"""
 # 3. Deactivate a user (FATTO DA CHAT)
 @app.delete("/users/{email}", status_code=204)
 def delete_user(email: str,session: Session = Depends(get_session)):
@@ -76,7 +76,7 @@ def delete_user(email: str,session: Session = Depends(get_session)):
     user.active = False
     session.commit()
     return Response(status_code=204)
-
+"""
 #3. preso spunto dal prof
 @app.delete("/users/{id}", status_code=204)
 def delete_user(id: int,session: Session = Depends(get_session)):

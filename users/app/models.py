@@ -12,4 +12,5 @@ class User(Base):                      # the table events, as a class
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    email: Mapped[str] = mapped_column(Strign, unique=True,  nullable=False) #nullable impedisce che l'email sia NULL
+    nome_utente[str]= mapped_column(varchar(255), nullable=False )
+    email: Mapped[str] = mapped_column(Strign(varchar(255)), unique=True,  nullable=False) #nullable impedisce che l'email sia NULL
