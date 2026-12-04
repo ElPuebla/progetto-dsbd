@@ -31,3 +31,19 @@ def follow(email: str, symbol: str) -> dict:
             raise MarketDataUnreachable()
         time.sleep(pause)
         pause *= 2
+    
+def get_watchlist(email: str) -> list[dict]:
+    """Legge da market-data i simboli seguiti da un utente. GET: sempre sicuro da ritentare."""
+    pause = PAUSE
+    for attempt in range(1, MARKET_DATA_ATTEMPTS + 1):
+        try:
+            r = httpx.get(f"{MARKET_DATA_URL}/watchlist/{email}", timeout=MARKET_DATA_TIMEOUT)
+            if r.status_code == 200:
+                return r.json()                 # lista di {"email": ..., "symbol": ...}
+            # 5xx o altro: si ritenta
+        except httpx.TransportError:            # rifiutata, timeout, nome non risolto
+            pass
+        if attempt == MARKET_DATA_ATTEMPTS:
+            raise MarketDataUnreachable()
+        time.sleep(pause)
+        pause *= 2

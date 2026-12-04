@@ -18,3 +18,7 @@ class FollowIn(BaseModel):
     @classmethod
     def normalize_symbol(cls, value: str) -> str:
         return value.strip().upper()       # "aapl" diventa "AAPL"
+
+class WatchlistItemOut(BaseModel):
+    email: str
+    symbol: str

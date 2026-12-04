@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.db import Base, engine, get_session
 from app.models import User
-from app.schemas import UserIn, UserOut, FollowIn
+from app.schemas import UserIn, UserOut, FollowIn, WatchlistItemOut
 from app import market_data
 
 # Create missing database tables
@@ -84,7 +84,7 @@ def delete_user(id: int,session: Session = Depends(get_session)):
         raise HTTPException(status_code=404, detail="user not found")
     session.delete(user)                       # a DELETE, at the commit
     session.commit()
-
+#user segue un titolo
 @app.post("/users/{email}/watchlist", status_code=201)
 def follow_symbol(email: str, data: FollowIn, session: Session = Depends(get_session)):
     user = session.scalars(select(User).where(User.email == email)).first()
@@ -99,3 +99,15 @@ def follow_symbol(email: str, data: FollowIn, session: Session = Depends(get_ses
     except market_data.MarketDataUnreachable:
         raise HTTPException(status_code=503, detail="market-data is not reachable")
 
+#stampa la watchlist di user
+@app.get("/users/{email}/watchlist", response_model=list[WatchlistItemOut])
+def read_watchlist(email: str, session: Session = Depends(get_session)):
+    user = session.scalars(select(User).where(User.email == email)).first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    session.close()                             # nessuna connessione tenuta durante la chiamata remota
+
+    try:
+        return market_data.get_watchlist(email)
+    except market_data.MarketDataUnreachable:
+        raise HTTPException(status_code=503, detail="market-data is not reachable")
