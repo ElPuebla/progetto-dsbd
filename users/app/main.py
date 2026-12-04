@@ -3,11 +3,10 @@ from fastapi import Depends, FastAPI, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-
 from app.db import Base, engine, get_session
 from app.models import User
-from app.schemas import UserIn, UserOut
-
+from app.schemas import UserIn, UserOut, FollowIn
+from app import market_data
 
 # Create missing database tables
 Base.metadata.create_all(bind=engine)
@@ -85,3 +84,18 @@ def delete_user(id: int,session: Session = Depends(get_session)):
         raise HTTPException(status_code=404, detail="user not found")
     session.delete(user)                       # a DELETE, at the commit
     session.commit()
+
+@app.post("/users/{email}/watchlist", status_code=201)
+def follow_symbol(email: str, data: FollowIn, session: Session = Depends(get_session)):
+    user = session.scalars(select(User).where(User.email == email)).first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    session.close()
+
+    try:
+        return market_data.follow(email, data.symbol)
+    except market_data.UnknownSymbol:
+        raise HTTPException(status_code=404, detail="unknown symbol")
+    except market_data.MarketDataUnreachable:
+        raise HTTPException(status_code=503, detail="market-data is not reachable")
+

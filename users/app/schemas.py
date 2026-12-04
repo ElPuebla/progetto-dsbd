@@ -1,9 +1,20 @@
 #definiamo i dati che l'utente può inviare e ricevere
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 class UserIn(BaseModel):
     email: str = Field(min_lenght=3, max_lenght=255)
     nome_utente: str = Field(min_lenght=3, max_lenght=255)
+
 class UserOut(UserIn):
     id: int
+
+class FollowIn(BaseModel):
+    """Il body di POST /users/{email}/watchlist: il simbolo da seguire."""
+
+    symbol: str = Field(min_length=1, max_length=16)
+
+    @field_validator("symbol")
+    @classmethod
+    def normalize_symbol(cls, value: str) -> str:
+        return value.strip().upper()       # "aapl" diventa "AAPL"

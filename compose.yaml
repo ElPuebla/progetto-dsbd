@@ -9,6 +9,7 @@ services:
       - "8001:8001"
     environment:
       DATABASE_URL: mysql+pymysql://app:${DB_PASSWORD}@db-users:3306/users
+      MARKET_DATA_URL: http://market-data:8002
     networks:
       - default                          # con gli altri servizi, che lo chiamano
       - users-db                         # con il suo database

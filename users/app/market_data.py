@@ -1,0 +1,33 @@
+"""Il client di market-data: una richiesta HTTP con timeout e retry."""
+import time
+
+import httpx
+
+from app.config import MARKET_DATA_ATTEMPTS, MARKET_DATA_TIMEOUT, MARKET_DATA_URL, PAUSE
+
+
+class UnknownSymbol(Exception):
+    """market-data ha risposto 404: il simbolo non esiste."""
+
+
+class MarketDataUnreachable(Exception):
+    """Nessuna risposta utile dopo tutti i tentativi."""
+
+
+def follow(email: str, symbol: str) -> dict:
+    pause = PAUSE
+    for attempt in range(1, MARKET_DATA_ATTEMPTS + 1):
+        try:
+            r = httpx.post(f"{MARKET_DATA_URL}/watchlist",
+                           json={"email": email, "symbol": symbol},
+                           timeout=MARKET_DATA_TIMEOUT)
+            if r.status_code == 201:
+                return r.json()                 # il JSON con lo storico
+            if r.status_code == 404:
+                raise UnknownSymbol()
+        except httpx.TransportError:
+            pass
+        if attempt == MARKET_DATA_ATTEMPTS:
+            raise MarketDataUnreachable()
+        time.sleep(pause)
+        pause *= 2

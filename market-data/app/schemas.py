@@ -22,7 +22,6 @@ class WatchlistOut(BaseModel):
 
     email: str
     symbol: str
-    added_at: datetime
 
 
 class PriceOut(BaseModel):
@@ -67,3 +66,11 @@ class CollectionStatusOut(BaseModel):
     symbols_ok: int
     symbols_failed: int
     error: Optional[str]
+
+class FollowOut(BaseModel):
+    """La risposta di POST /watchlist: il simbolo seguito e il suo storico recente."""
+
+    email: str
+    symbol: str
+    history: list[PriceOut]
+
