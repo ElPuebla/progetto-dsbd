@@ -1,0 +1,26 @@
+#definiamo la tabella users
+
+
+from sqlalchemy import String
+
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db import Base
+
+INITIAL_CAPITAL_CENTS = 1_000_000          # 10.000 USD
+
+class Portfolio(Base):                      # the table events, as a class
+    __tablename__ = "portfolio"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255),  nullable=False) #nullable impedisce che l'email sia NULL
+    capital_cents: Mapped[float] = mapped_column(nullable=False, default=INITIAL_CAPITAL_CENTS)
+
+class Azioni(Base):
+    __tablename__ = "azioni"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(16), primary_key=True)
+    amount: Mapped[int] = mapped_column(nullable=False)
+
+

@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from app.db import Base, engine, get_session
 from app.models import User
 from app.schemas import UserIn, UserOut, FollowIn, WatchlistItemOut
-from app import market_data
+from app import market_data, portfolio
+
 
 # Create missing database tables
 Base.metadata.create_all(bind=engine)
@@ -111,3 +112,31 @@ def read_watchlist(email: str, session: Session = Depends(get_session)):
         return market_data.get_watchlist(email)
     except market_data.MarketDataUnreachable:
         raise HTTPException(status_code=503, detail="market-data is not reachable")
+
+
+
+#creazione del portafoglio
+@app.post("/users/{email}/portfolio", status_code=201)
+def open_user_portfolio(email: str, session: Session = Depends(get_session)):
+    """Apre un nuovo portafoglio per un utente registrato."""
+    email = email.lower()
+    if session.scalar(select(User).where(User.email == email)) is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    try:
+        return portfolio.open_portfolio(email)
+    except portfolio.PortfolioUnreachable:
+        raise HTTPException(status_code=503, detail="portfolio service unavailable")
+
+#stampa il portafoglio di user
+@app.get("/users/{email}/portfolio")
+def read_user_portfolio(email: str, session: Session = Depends(get_session)):
+    """I portafogli di un utente registrato."""
+    email = email.lower()
+    if session.scalar(select(User).where(User.email == email)) is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    try:
+        return portfolio.get_portfolio(email)
+    except portfolio.PortfolioNotFound:
+        raise HTTPException(status_code=404, detail="portfolio not found")
+    except portfolio.PortfolioUnreachable:
+        raise HTTPException(status_code=503, detail="portfolio service unavailable")

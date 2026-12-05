@@ -3,8 +3,8 @@
 from pydantic import BaseModel, Field, field_validator
 
 class UserIn(BaseModel):
-    email: str = Field(min_lenght=3, max_lenght=255)
-    nome_utente: str = Field(min_lenght=3, max_lenght=255)
+    email: str = Field(min_length=3, max_length=255)
+    nome_utente: str = Field(min_length=3, max_length=255)
 
 class UserOut(UserIn):
     id: int

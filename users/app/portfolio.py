@@ -1,0 +1,52 @@
+"""Il client di portfolio: una richiesta HTTP con timeout e retry."""
+import time
+
+import httpx
+
+from app.config import PAUSE, PORTFOLIO_ATTEMPTS, PORTFOLIO_TIMEOUT, PORTFOLIO_URL
+
+
+class PortfolioNotFound(Exception):
+    """portfolio ha risposto 404: l'utente non ha un portafoglio."""
+
+
+class PortfolioUnreachable(Exception):
+    """Nessuna risposta utile dopo tutti i tentativi."""
+def open_portfolio(email: str) -> dict:
+    """Apre un nuovo portafoglio. Si ritenta solo se la connessione fallisce: con un timeout
+    il portafoglio potrebbe essere già stato creato, quindi non si ripete."""
+    pause = PAUSE
+    for attempt in range(1, PORTFOLIO_ATTEMPTS + 1):
+        try:
+            r = httpx.post(f"{PORTFOLIO_URL}/portfolio",
+                           json={"email": email},
+                           timeout=PORTFOLIO_TIMEOUT)
+            if r.status_code == 201:
+                return r.json()
+            raise PortfolioUnreachable()        # risposta inattesa: non si ritenta
+        except httpx.ConnectError:              # server non raggiungibile: niente è stato creato
+            pass
+        except httpx.TimeoutException:          # esito sconosciuto: meglio fermarsi
+            raise PortfolioUnreachable()
+        if attempt == PORTFOLIO_ATTEMPTS:
+            raise PortfolioUnreachable()
+        time.sleep(pause)
+        pause *= 2
+
+def get_portfolio(email: str) -> dict:
+    """Legge da portfolio il portafoglio di un utente. GET: sempre sicuro da ritentare."""
+    pause = PAUSE
+    for attempt in range(1, PORTFOLIO_ATTEMPTS + 1):
+        try:
+            r = httpx.get(f"{PORTFOLIO_URL}/portfolio/{email}", timeout=PORTFOLIO_TIMEOUT)
+            if r.status_code == 200:
+                return r.json()
+            if r.status_code == 404:
+                raise PortfolioNotFound()
+            # 5xx o altro: si ritenta
+        except httpx.TransportError:            # rifiutata, timeout, nome non risolto
+            pass
+        if attempt == PORTFOLIO_ATTEMPTS:
+            raise PortfolioUnreachable()
+        time.sleep(pause)
+        pause *= 2
