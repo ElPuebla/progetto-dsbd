@@ -22,7 +22,12 @@ class WatchlistOut(BaseModel):
 
     email: str
     symbol: str
-
+    day: date
+    open_cents: int
+    high_cents: int
+    low_cents: int
+    close_cents: int
+    volume: int
 
 class PriceOut(BaseModel):
     """Una giornata di borsa (OHLCV). Prezzi in centesimi interi."""

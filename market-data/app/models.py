@@ -31,4 +31,9 @@ class WatchlistItem(Base):
 
     email: Mapped[str] = mapped_column(String(255), primary_key=True)
     symbol: Mapped[str] = mapped_column(String(16), primary_key=True)
-    
+    day: Mapped[date] = mapped_column(primary_key=True)
+    open_cents: Mapped[int]
+    high_cents: Mapped[int]
+    low_cents: Mapped[int]
+    close_cents: Mapped[int]
+    volume: Mapped[int] = mapped_column(BigInteger)
