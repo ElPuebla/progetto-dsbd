@@ -1,9 +1,8 @@
 """Il client di portfolio: una richiesta HTTP con timeout e retry."""
 import time
-
 import httpx
-
 from app.config import PAUSE, PORTFOLIO_ATTEMPTS, PORTFOLIO_TIMEOUT, PORTFOLIO_URL
+from urllib.parse import quote
 
 
 class PortfolioNotFound(Exception):
@@ -32,8 +31,8 @@ def open_portfolio(email: str) -> dict:
             raise PortfolioUnreachable()
         time.sleep(pause)
         pause *= 2
-
-def get_portfolio(email: str) -> dict:
+#ricerca tutti i portafogli di un utente
+def get_portfolio_user(email: str) -> dict:
     """Legge da portfolio il portafoglio di un utente. GET: sempre sicuro da ritentare."""
     pause = PAUSE
     for attempt in range(1, PORTFOLIO_ATTEMPTS + 1):
@@ -45,6 +44,26 @@ def get_portfolio(email: str) -> dict:
                 raise PortfolioNotFound()
             # 5xx o altro: si ritenta
         except httpx.TransportError:            # rifiutata, timeout, nome non risolto
+            pass
+        if attempt == PORTFOLIO_ATTEMPTS:
+            raise PortfolioUnreachable()
+        time.sleep(pause)
+        pause *= 2
+
+#ricerca singolo portafoglio
+def get_portfolio(email: str, request_key: str) -> dict:
+    """Legge da portfolio un portafoglio specifico di un utente. GET: sempre sicuro da ritentare."""
+    pause = PAUSE
+    url = f"{PORTFOLIO_URL}/portfolio/{quote(email)}/{quote(request_key)}"
+    for attempt in range(1, PORTFOLIO_ATTEMPTS + 1):
+        try:
+            r = httpx.get(url, timeout=PORTFOLIO_TIMEOUT)
+            if r.status_code == 200:
+                return r.json()                  # un solo portafoglio
+            if r.status_code == 404:
+                raise PortfolioNotFound()        # risposta definitiva: non si ritenta
+            # 5xx o altro: si ritenta
+        except httpx.TransportError:             # rifiutata, timeout, nome non risolto
             pass
         if attempt == PORTFOLIO_ATTEMPTS:
             raise PortfolioUnreachable()

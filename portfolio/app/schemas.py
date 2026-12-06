@@ -8,7 +8,8 @@ class PortfolioIn(BaseModel):
 class PortfolioOut(BaseModel):
     id: int
     email: str = Field(min_length=3, max_length=255)
-    capital_cents: float 
+    capital_cents: float
+    request_key: str 
 
 class AzioniIn(BaseModel):
     amount: int = Field(gt=0)

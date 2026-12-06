@@ -1,4 +1,4 @@
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Response, Header
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -11,7 +11,7 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="portfolio")
 
-@app.post("/portfolio", response_model=PortfolioOut, status_code=201)
+"""@app.post("/portfolio", response_model=PortfolioOut, status_code=201)
 def create_portfolio(data: PortfolioIn, session: Session = Depends(get_session)):
     portfolio = Portfolio(email=data.email.lower())      # capital_cents prende il default di 10.000 USD
     session.add(portfolio)
@@ -21,10 +21,35 @@ def create_portfolio(data: PortfolioIn, session: Session = Depends(get_session))
         session.rollback()
         raise HTTPException(status_code=409, detail="portfolio already exists")
     session.refresh(portfolio)
+    return portfolio"""
+
+def find_by_key(session: Session, key: str | None) -> Portfolio | None:
+    if key is None:
+        return None
+    return session.scalars(select(Portfolio).where(Portfolio.request_key == key)).first()
+
+@app.post("/portfolio", response_model=PortfolioOut, status_code=201)
+def create_portfolio(data: PortfolioIn, session: Session = Depends(get_session),
+                     idempotency_key: str | None = Header(default=None)):  # 1. legge l'header
+    done = find_by_key(session, idempotency_key)    # 2. una SELECT sulla chiave, prima di tutto
+    if done is not None:                            # chiave nota: una richiesta ripetuta
+        return done                                 # 3. il portafoglio del primo tentativo
+
+    portfolio = Portfolio(email=data.email, request_key=idempotency_key)
+    session.add(portfolio)
+    try:
+        session.commit()                            # 4. portafoglio e chiave in una transazione
+    except IntegrityError:                          # la stessa chiave, salvata nel frattempo
+        session.rollback()
+        done = find_by_key(session, idempotency_key)
+        if done is not None:
+            return done
+        raise HTTPException(status_code=409, detail="portfolio not created, retry")
+    session.refresh(portfolio)                      # carica id, cash e stato assegnati dal database
     return portfolio
 
 @app.get("/portfolio/{email}", response_model=list[PortfolioOut])
-def read_portfolio(email: str, session: Session = Depends(get_session)):
+def read_portfolio_user(email: str, session: Session = Depends(get_session)):
     """Tutti i portafogli di un utente. 404 se non ne ha."""
     portfolios = session.scalars(
         select(Portfolio).where(Portfolio.email == email.lower()).order_by(Portfolio.id)
@@ -32,3 +57,17 @@ def read_portfolio(email: str, session: Session = Depends(get_session)):
     if not portfolios:
         raise HTTPException(status_code=404, detail="portfolio not found")
     return portfolios
+
+@app.get("/portfolio/{email}/{request_key}", response_model=PortfolioOut)
+def read_portfolio(email: str, request_key: str, session: Session = Depends(get_session)):
+    """Il portafoglio di un utente creato con quella Idempotency-Key. 404 se non esiste."""
+    portfolio = session.scalars(
+        select(Portfolio).where(
+            Portfolio.email == email.lower(),
+            Portfolio.request_key == request_key,
+        )
+    ).one_or_none()
+    if portfolio is None:
+        raise HTTPException(status_code=404, detail="portfolio not found")
+    return portfolio
+    

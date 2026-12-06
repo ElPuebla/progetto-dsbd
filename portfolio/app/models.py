@@ -1,6 +1,6 @@
 #definiamo la tabella users
 
-
+from typing import Optional
 from sqlalchemy import String
 
 from sqlalchemy.orm import Mapped, mapped_column
@@ -13,8 +13,10 @@ class Portfolio(Base):                      # the table events, as a class
     __tablename__ = "portfolio"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    email: Mapped[str] = mapped_column(String(255),  nullable=False) #nullable impedisce che l'email sia NULL
-    capital_cents: Mapped[float] = mapped_column(nullable=False, default=INITIAL_CAPITAL_CENTS)
+    email: Mapped[str] = mapped_column(String(255),  index=True, nullable=False) #nullable impedisce che l'email sia NULL
+    capital_cents: Mapped[int] = mapped_column(nullable=False, default=INITIAL_CAPITAL_CENTS)
+    request_key: Mapped[Optional[str]] = mapped_column(String(64), unique=True)   # l'Idempotency-Key dell'apertura
+    
 
 class Azioni(Base):
     __tablename__ = "azioni"

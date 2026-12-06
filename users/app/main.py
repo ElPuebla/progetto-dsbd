@@ -135,7 +135,22 @@ def read_user_portfolio(email: str, session: Session = Depends(get_session)):
     if session.scalar(select(User).where(User.email == email)) is None:
         raise HTTPException(status_code=404, detail="user not found")
     try:
-        return portfolio.get_portfolio(email)
+        return portfolio.get_portfolio_user(email)
+    except portfolio.PortfolioNotFound:
+        raise HTTPException(status_code=404, detail="portfolio not found")
+    except portfolio.PortfolioUnreachable:
+        raise HTTPException(status_code=503, detail="portfolio service unavailable")
+
+@app.get("/users/{email}/portfolio/{request_key}")
+def read_user_portfolio(email: str, request_key: str, session: Session = Depends(get_session)):
+    """Un portafoglio specifico di un utente registrato."""
+    email = email.lower()
+    if session.scalar(select(User).where(User.email == email)) is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    session.close()                              # nessuna connessione durante la chiamata remota
+
+    try:
+        return portfolio.get_portfolio(email, request_key)
     except portfolio.PortfolioNotFound:
         raise HTTPException(status_code=404, detail="portfolio not found")
     except portfolio.PortfolioUnreachable:
