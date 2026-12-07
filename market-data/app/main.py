@@ -83,3 +83,23 @@ def read_average(symbol: str, n: int = Query(..., ge=1)):
         raise HTTPException(status_code=404, detail="unknown symbol")
     closes = [r["close_cents"] for r in rows[-n:]]
     return {"symbol": symbol.upper(), "n": n, "average_cents": round(sum(closes) / len(closes))}
+
+#cancellazione watchlist
+"""@app.delete("/watchlist/{email}", status_code=204)
+def delete_user_watchlist(email: str, session: Session = Depends(get_session)):
+    Cancella la watchlist di un utente. Idempotente: 204 anche se è già vuota.
+    session.execute(delete(WatchlistItem).where(WatchlistItem.email == email.lower()))
+    session.commit()
+    return Response(status_code=204)"""
+
+#cancellazione watchlist
+@app.delete("/watchlist/{email}", status_code=204)
+def delete_user_watchlist(email: str, session: Session = Depends(get_session)):
+    """Cancella la watchlist di un utente. Idempotente: 204 anche se è già vuota."""
+    items = session.scalars(
+        select(WatchlistItem).where(WatchlistItem.email == email.lower())
+    ).all()
+    for item in items:
+        session.delete(item)          # segna ogni riga per la cancellazione
+    session.commit()                  # una sola transazione: DELETE di tutte le righe
+    return Response(status_code=204)

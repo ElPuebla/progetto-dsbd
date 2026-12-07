@@ -1,5 +1,5 @@
 from fastapi import Depends, FastAPI, HTTPException, Response, Header
-from sqlalchemy import select
+from sqlalchemy import select,delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.db import Base, engine, get_session
@@ -23,15 +23,17 @@ def create_portfolio(data: PortfolioIn, session: Session = Depends(get_session))
     session.refresh(portfolio)
     return portfolio"""
 
-def find_by_key(session: Session, key: str | None) -> Portfolio | None:
+def find_by_key(session: Session, email: str, key: str | None) -> Portfolio | None:
     if key is None:
         return None
-    return session.scalars(select(Portfolio).where(Portfolio.request_key == key)).first()
+    return session.scalars(
+        select(Portfolio).where(Portfolio.email == email, Portfolio.request_key == key)
+    ).first()
 
 @app.post("/portfolio", response_model=PortfolioOut, status_code=201)
 def create_portfolio(data: PortfolioIn, session: Session = Depends(get_session),
                      idempotency_key: str | None = Header(default=None)):  # 1. legge l'header
-    done = find_by_key(session, idempotency_key)    # 2. una SELECT sulla chiave, prima di tutto
+    done = find_by_key(session, data.email, idempotency_key)   # 2. una SELECT sulla chiave, prima di tutto
     if done is not None:                            # chiave nota: una richiesta ripetuta
         return done                                 # 3. il portafoglio del primo tentativo
 
@@ -41,7 +43,7 @@ def create_portfolio(data: PortfolioIn, session: Session = Depends(get_session),
         session.commit()                            # 4. portafoglio e chiave in una transazione
     except IntegrityError:                          # la stessa chiave, salvata nel frattempo
         session.rollback()
-        done = find_by_key(session, idempotency_key)
+        done = find_by_key(session, data.email, idempotency_key)
         if done is not None:
             return done
         raise HTTPException(status_code=409, detail="portfolio not created, retry")
@@ -70,4 +72,33 @@ def read_portfolio(email: str, request_key: str, session: Session = Depends(get_
     if portfolio is None:
         raise HTTPException(status_code=404, detail="portfolio not found")
     return portfolio
-    
+
+"""#cancellazione utente e portafoglio
+@app.delete("/portfolio/{email}", status_code=204)
+def delete_user_portfolios(email: str, session: Session = Depends(get_session)):
+   Cancella tutti i portafogli di un utente e le loro azioni. Idempotente: 204 anche se non ne ha.
+    email = email.lower()
+    ids = select(Portfolio.id).where(Portfolio.email == email)
+    session.execute(delete(Azioni).where(Azioni.portfolio_id.in_(ids)))   # prima le azioni: foreign key
+    session.execute(delete(Portfolio).where(Portfolio.email == email))
+    session.commit()                                                       # tutto in una transazione
+    return Response(status_code=204)"""
+
+#cancellazione utente e portafoglio
+@app.delete("/portfolio/{email}", status_code=204)
+def delete_user_portfolios(email: str, session: Session = Depends(get_session)):
+    """Cancella tutti i portafogli di un utente e le loro azioni. Idempotente: 204 anche se non ne ha."""
+    email = email.lower()
+    portfolios = session.scalars(
+        select(Portfolio).where(Portfolio.email == email)
+    ).all()
+
+    for portfolio in portfolios:
+        azioni = session.scalars(
+            select(Azioni).where(Azioni.portfolio_id == portfolio.id)
+        ).all()
+
+    for portfolio in portfolios:
+        session.delete(portfolio)             # poi i portafogli
+    session.commit()                          # tutto in una transazione
+    return Response(status_code=204)

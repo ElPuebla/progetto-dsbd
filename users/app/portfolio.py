@@ -11,7 +11,7 @@ class PortfolioNotFound(Exception):
 
 class PortfolioUnreachable(Exception):
     """Nessuna risposta utile dopo tutti i tentativi."""
-def open_portfolio(email: str) -> dict:
+def open_portfolio(email: str, request_key: str) -> dict:
     """Apre un nuovo portafoglio. Si ritenta solo se la connessione fallisce: con un timeout
     il portafoglio potrebbe essere già stato creato, quindi non si ripete."""
     pause = PAUSE
@@ -19,6 +19,7 @@ def open_portfolio(email: str) -> dict:
         try:
             r = httpx.post(f"{PORTFOLIO_URL}/portfolio",
                            json={"email": email},
+                           headers={"Idempotency-Key": request_key},
                            timeout=PORTFOLIO_TIMEOUT)
             if r.status_code == 201:
                 return r.json()
@@ -31,6 +32,8 @@ def open_portfolio(email: str) -> dict:
             raise PortfolioUnreachable()
         time.sleep(pause)
         pause *= 2
+
+
 #ricerca tutti i portafogli di un utente
 def get_portfolio_user(email: str) -> dict:
     """Legge da portfolio il portafoglio di un utente. GET: sempre sicuro da ritentare."""
@@ -64,6 +67,22 @@ def get_portfolio(email: str, request_key: str) -> dict:
                 raise PortfolioNotFound()        # risposta definitiva: non si ritenta
             # 5xx o altro: si ritenta
         except httpx.TransportError:             # rifiutata, timeout, nome non risolto
+            pass
+        if attempt == PORTFOLIO_ATTEMPTS:
+            raise PortfolioUnreachable()
+        time.sleep(pause)
+        pause *= 2
+
+#cancellazione portafoglio
+def delete_portfolios(email: str) -> None:
+    """DELETE è idempotente: si può ritentare anche dopo un timeout."""
+    pause = PAUSE
+    for attempt in range(1, PORTFOLIO_ATTEMPTS + 1):
+        try:
+            r = httpx.delete(f"{PORTFOLIO_URL}/portfolio/{email}", timeout=PORTFOLIO_TIMEOUT)
+            if r.status_code == 204:
+                return
+        except httpx.TransportError:
             pass
         if attempt == PORTFOLIO_ATTEMPTS:
             raise PortfolioUnreachable()

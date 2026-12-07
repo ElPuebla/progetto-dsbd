@@ -1,5 +1,5 @@
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Response, Header
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -77,14 +77,24 @@ def delete_user(email: str,session: Session = Depends(get_session)):
     session.commit()
     return Response(status_code=204)
 """
-#3. preso spunto dal prof
+"""#3. preso spunto dal prof
 @app.delete("/users/{id}", status_code=204)
 def delete_user(id: int,session: Session = Depends(get_session)):
     user = session.get(User, id)
+
+    try:
+        portfolio.delete_portfolios(email)
+    except portfolio.PortfolioUnreachable:
+        raise HTTPException(status_code=503, detail="portfolio unavailable, user not deleted")
+    try:
+        market_data.delete_watchlist(email)
+    except market_data.MarketDataUnreachable:
+        raise HTTPException(status_code=503, detail="market-data unavailable, user not deleted")
+        
     if user is None:
         raise HTTPException(status_code=404, detail="user not found")
     session.delete(user)                       # a DELETE, at the commit
-    session.commit()
+    session.commit()"""
 #user segue un titolo
 @app.post("/users/{email}/watchlist", status_code=201)
 def follow_symbol(email: str, data: FollowIn, session: Session = Depends(get_session)):
@@ -117,13 +127,16 @@ def read_watchlist(email: str, session: Session = Depends(get_session)):
 
 #creazione del portafoglio
 @app.post("/users/{email}/portfolio", status_code=201)
-def open_user_portfolio(email: str, session: Session = Depends(get_session)):
-    """Apre un nuovo portafoglio per un utente registrato."""
+def open_user_portfolio(email: str, session: Session = Depends(get_session),
+                        idempotency_key: str = Header(min_length=1, max_length=64)):   # obbligatorio
+    """Apre un portafoglio per un utente registrato. La chiave arriva dal client nell'header."""
     email = email.lower()
     if session.scalar(select(User).where(User.email == email)) is None:
         raise HTTPException(status_code=404, detail="user not found")
+    session.close()                                 # nessuna connessione durante la chiamata remota
+
     try:
-        return portfolio.open_portfolio(email)
+        return portfolio.open_portfolio(email, idempotency_key)
     except portfolio.PortfolioUnreachable:
         raise HTTPException(status_code=503, detail="portfolio service unavailable")
 
@@ -155,3 +168,29 @@ def read_user_portfolio(email: str, request_key: str, session: Session = Depends
         raise HTTPException(status_code=404, detail="portfolio not found")
     except portfolio.PortfolioUnreachable:
         raise HTTPException(status_code=503, detail="portfolio service unavailable")
+
+#cancellazione utente
+@app.delete("/users/{email}", status_code=204)
+def delete_user(email: str, session: Session = Depends(get_session)):
+    """Cancella un utente dopo aver cancellato i suoi portafogli e la sua watchlist."""
+    email = email.lower()
+    if session.scalar(select(User).where(User.email == email)) is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    session.close()                                  # nessuna connessione durante le chiamate remote
+
+    # 1. prima i dati negli altri servizi: se uno fallisce, l'utente resta e si può riprovare
+    try:
+        portfolio.delete_portfolios(email)
+    except portfolio.PortfolioUnreachable:
+        raise HTTPException(status_code=503, detail="portfolio unavailable, user not deleted")
+    try:
+        market_data.delete_watchlist(email)
+    except market_data.MarketDataUnreachable:
+        raise HTTPException(status_code=503, detail="market-data unavailable, user not deleted")
+
+    # 2. poi l'utente (riletto: la sessione è stata chiusa)
+    user = session.scalar(select(User).where(User.email == email))
+    if user is not None:                             # una DELETE concorrente potrebbe averlo già tolto
+        session.delete(user)
+        session.commit()
+    return Response(status_code=204)

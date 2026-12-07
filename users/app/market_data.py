@@ -47,3 +47,19 @@ def get_watchlist(email: str) -> list[dict]:
             raise MarketDataUnreachable()
         time.sleep(pause)
         pause *= 2
+
+#cancellazione watchlist
+def delete_watchlist(email: str) -> None:
+    """DELETE è idempotente: si può ritentare anche dopo un timeout."""
+    pause = PAUSE
+    for attempt in range(1, MARKET_DATA_ATTEMPTS + 1):
+        try:
+            r = httpx.delete(f"{MARKET_DATA_URL}/watchlist/{email}", timeout=MARKET_DATA_TIMEOUT)
+            if r.status_code == 204:
+                return
+        except httpx.TransportError:
+            pass
+        if attempt == MARKET_DATA_ATTEMPTS:
+            raise MarketDataUnreachable()
+        time.sleep(pause)
+        pause *= 2
