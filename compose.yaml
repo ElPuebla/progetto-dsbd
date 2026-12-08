@@ -45,6 +45,7 @@ services:
       - "8003:8003"                      # HTTP; la gRPC (50051) resta interna alla rete
     environment:
       DATABASE_URL: mysql+pymysql://app:${DB_PASSWORD}@db-portfolio:3306/portfolio
+      MARKET_DATA_URL: http://market-data:8002
     networks:
       - default
       - portfolio-db

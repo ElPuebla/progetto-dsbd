@@ -5,6 +5,9 @@ from app.config import PAUSE, PORTFOLIO_ATTEMPTS, PORTFOLIO_TIMEOUT, PORTFOLIO_U
 from urllib.parse import quote
 
 
+class MarketDataDown(Exception):
+    """portfolio ha risposto 503: market-data non raggiungibile, prezzi non disponibili."""
+
 class PortfolioNotFound(Exception):
     """portfolio ha risposto 404: l'utente non ha un portafoglio."""
 
@@ -106,3 +109,22 @@ def get_azioni(pid: int, email: str) -> list[dict]:
         time.sleep(pause)
         pause *= 2
 
+def get_value(pid: int, email: str) -> dict:
+    """Valore stimato del portafoglio. GET: sicuro da ritentare."""
+    pause = PAUSE
+    for attempt in range(1, PORTFOLIO_ATTEMPTS + 1):
+        try:
+            r = httpx.get(f"{PORTFOLIO_URL}/portfolios/{pid}/value",
+                          params={"owner_email": email}, timeout=PORTFOLIO_TIMEOUT)
+            if r.status_code == 200:
+                return r.json()
+            if r.status_code == 404:
+                raise PortfolioNotFound()
+            if r.status_code == 503:
+                raise MarketDataDown()     # portfolio ha già ritentato market-data: inutile ripetere
+        except httpx.TransportError:
+            pass
+        if attempt == PORTFOLIO_ATTEMPTS:
+            raise PortfolioUnreachable()
+        time.sleep(pause)
+        pause *= 2

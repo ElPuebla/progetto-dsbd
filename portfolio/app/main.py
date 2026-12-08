@@ -7,7 +7,7 @@ from app.models import Portfolio, Azioni
 from app.schemas import PortfolioIn, PortfolioOut, AzioniIn, AzioniOut
 from contextlib import asynccontextmanager
 from app.grpc_server import serve
-
+from app import market_data
 
 
 # Create missing database tables
@@ -125,5 +125,36 @@ def read_azioni(pid: int, owner_email: str, session: Session = Depends(get_sessi
         .order_by(Azioni.symbol)
     ).all()
 
+
+#valore totale del portafoglio: cash + quanto si otterrebbe vendendo tutto ora
+@app.get("/portfolios/{pid}/value")
+def read_value(pid: int, owner_email: str, session: Session = Depends(get_session)):
+    p = session.get(Portfolio, pid)
+    if p is None or p.email.lower() != owner_email.lower():
+        raise HTTPException(status_code=404, detail="portfolio not found")
+    cash = p.capital_cents
+    rows = [(a.symbol, a.amount, a.avg_cost_cents) for a in session.scalars(
+        select(Azioni).where(Azioni.portfolio_id == pid).order_by(Azioni.symbol))]
+    session.close()                              # nessuna connessione al DB durante le chiamate HTTP
+
+    positions, stocks_value, missing = [], 0, []
+    for symbol, amount, avg_cost in rows:
+        try:
+            price = market_data.get_price(symbol)
+        except market_data.UnknownSymbol:        # nessun prezzo oggi: lo segnalo, non blocco tutto
+            missing.append(symbol)
+            continue
+        except market_data.MarketDataUnreachable:
+            raise HTTPException(status_code=503, detail="market-data not reachable")
+        value = amount * price
+        stocks_value += value
+        positions.append({"symbol": symbol, "amount": amount, "price_cents": price,
+                          "value_cents": value, "gain_cents": value - amount * avg_cost})
+
+    return {"portfolio_id": pid, "cash_cents": cash,
+            "stocks_value_cents": stocks_value,
+            "total_cents": cash + stocks_value,
+            "positions": positions,
+            "missing_prices": missing}           # simboli esclusi dal totale
 
 

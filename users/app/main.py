@@ -238,3 +238,19 @@ def read_user_azioni(email: str, pid: int, session: Session = Depends(get_sessio
         raise HTTPException(status_code=404, detail="portfolio not found")
     except portfolio.PortfolioUnreachable:
         raise HTTPException(status_code=503, detail="portfolio service unavailable")
+
+#valore stimato di un portafoglio dell'utente: cash + vendita di tutte le azioni al prezzo attuale
+@app.get("/users/{email}/portfolio/{pid}/value")
+def read_user_value(email: str, pid: int, session: Session = Depends(get_session)):
+    email = email.lower()
+    if session.scalar(select(User).where(User.email == email)) is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    session.close()                                  # nessuna connessione durante la chiamata remota
+    try:
+        return portfolio.get_value(pid, email)
+    except portfolio.PortfolioNotFound:
+        raise HTTPException(status_code=404, detail="portfolio not found")
+    except portfolio.MarketDataDown:
+        raise HTTPException(status_code=503, detail="prices not available, retry later")
+    except portfolio.PortfolioUnreachable:
+        raise HTTPException(status_code=503, detail="portfolio service unavailable")
