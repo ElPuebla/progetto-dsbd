@@ -1,5 +1,5 @@
 #definiamo i dati che l'utente può inviare e ricevere
-
+from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 class UserIn(BaseModel):
@@ -22,3 +22,10 @@ class FollowIn(BaseModel):
 class WatchlistItemOut(BaseModel):
     email: str
     symbol: str
+
+
+class OrderRequest(BaseModel):
+    portfolio_nome: int
+    symbol: str = Field(min_length=1, max_length=16)
+    side: Literal["BUY", "SELL"]
+    quantity: int = Field(gt=0)

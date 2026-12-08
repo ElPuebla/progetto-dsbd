@@ -5,8 +5,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.db import Base, engine, get_session
 from app.models import User
-from app.schemas import UserIn, UserOut, FollowIn, WatchlistItemOut
-from app import market_data, portfolio
+from app.schemas import UserIn, UserOut, FollowIn, WatchlistItemOut, OrderRequest
+from app import market_data, portfolio, orders
 
 
 # Create missing database tables
@@ -95,7 +95,7 @@ def delete_user(id: int,session: Session = Depends(get_session)):
         raise HTTPException(status_code=404, detail="user not found")
     session.delete(user)                       # a DELETE, at the commit
     session.commit()"""
-#user segue un titolo
+#user segue un titolo !!!!!gestione thread da implementare!!!!!
 @app.post("/users/{email}/watchlist", status_code=201)
 def follow_symbol(email: str, data: FollowIn, session: Session = Depends(get_session)):
     user = session.scalars(select(User).where(User.email == email)).first()
@@ -194,3 +194,34 @@ def delete_user(email: str, session: Session = Depends(get_session)):
         session.delete(user)
         session.commit()
     return Response(status_code=204)
+
+#ordine del utente
+#l'utente inserisce un ordine
+@app.post("/users/{email}/orders", status_code=201)
+def place_user_order(email: str, data: OrderRequest, session: Session = Depends(get_session)):
+    """Inserisce un ordine per un utente registrato: users -> orders -> market-data / portfolio."""
+    email = email.lower()
+    if session.scalar(select(User).where(User.email == email)) is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    session.close()                                  # nessuna connessione durante la chiamata remota
+
+    try:
+        return orders.place_order(email, data.portfolio_nome, data.symbol, data.side, data.quantity)
+    except orders.OrderRefused as e:                 # 404 simbolo, 503 portfolio, ecc.: si inoltra
+        raise HTTPException(status_code=e.status, detail=e.detail)
+    except orders.OrdersUnreachable:
+        raise HTTPException(status_code=503,
+                            detail="orders unavailable: check GET /users/{email}/orders before retrying")
+
+#ordini dell'utente
+@app.get("/users/{email}/orders")
+def read_user_orders(email: str, session: Session = Depends(get_session)):
+    email = email.lower()
+    if session.scalar(select(User).where(User.email == email)) is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    session.close()
+
+    try:
+        return orders.get_orders(email)
+    except orders.OrdersUnreachable:
+        raise HTTPException(status_code=503, detail="orders service unavailable")

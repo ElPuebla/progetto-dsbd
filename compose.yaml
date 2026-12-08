@@ -11,7 +11,7 @@ services:
       DATABASE_URL: mysql+pymysql://app:${DB_PASSWORD}@db-users:3306/users
       MARKET_DATA_URL: http://market-data:8002
       PORTFOLIO_URL: http://portfolio:8003  
-      
+      ORDERS_URL: http://orders:8004
     networks:
       - default                          # con gli altri servizi, che lo chiamano
       - users-db                         # con il suo database
@@ -37,7 +37,9 @@ services:
     restart: on-failure
 
   portfolio:
-    build: ./portfolio
+    build: 
+      context: .                        # tutto il progetto: così la build vede anche proto/
+      dockerfile: portfolio/Dockerfile
     image: portfolio:1.0
     ports:
       - "8003:8003"                      # HTTP; la gRPC (50051) resta interna alla rete
@@ -52,7 +54,9 @@ services:
     restart: on-failure
 
   orders:
-    build: ./orders
+    build: 
+      context: .                        # tutto il progetto: così la build vede anche proto/
+      dockerfile: orders/Dockerfile
     image: orders:1.0
     ports:
       - "8004:8004"

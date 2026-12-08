@@ -26,5 +26,14 @@ class Azioni(Base):
         primary_key=True,)
     symbol: Mapped[str] = mapped_column(String(16), primary_key=True)
     amount: Mapped[int] = mapped_column(nullable=False)
+    avg_cost_cents: Mapped[int] = mapped_column(nullable=False, default=0)  # costo medio per azione, in centesimi
+
+class AppliedOrder(Base):
+    __tablename__ = "applied_orders"
+    order_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    portfolio_id: Mapped[int] = mapped_column(nullable=False)
+    applied: Mapped[bool] = mapped_column(nullable=False)
+    reason: Mapped[str] = mapped_column(String(64), default="")
+    cash_cents: Mapped[int] = mapped_column(nullable=False, default=0)
 
 

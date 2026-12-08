@@ -5,11 +5,22 @@ from sqlalchemy.orm import Session
 from app.db import Base, engine, get_session
 from app.models import Portfolio, Azioni
 from app.schemas import PortfolioIn, PortfolioOut, AzioniIn
+from contextlib import asynccontextmanager
+from app.grpc_server import serve
+
+
 
 # Create missing database tables
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="portfolio")
+@asynccontextmanager
+async def lifespan(app):
+    server = serve()                 # il server gRPC gira nei suoi thread
+    yield
+    server.stop(grace=2)
+
+
+app = FastAPI(title="portfolio", lifespan=lifespan)
 
 """@app.post("/portfolio", response_model=PortfolioOut, status_code=201)
 def create_portfolio(data: PortfolioIn, session: Session = Depends(get_session)):
@@ -102,3 +113,6 @@ def delete_user_portfolios(email: str, session: Session = Depends(get_session)):
         session.delete(portfolio)             # poi i portafogli
     session.commit()                          # tutto in una transazione
     return Response(status_code=204)
+
+
+

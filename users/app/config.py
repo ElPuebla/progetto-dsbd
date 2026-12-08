@@ -7,6 +7,9 @@ MARKET_DATA_TIMEOUT = float(os.environ.get("MARKET_DATA_TIMEOUT", "5"))   # seco
 MARKET_DATA_ATTEMPTS = int(os.environ.get("MARKET_DATA_ATTEMPTS", "3"))   # tentativi in tutto
 PORTFOLIO_TIMEOUT = float(os.environ.get("PORTFOLIO_TIMEOUT", "5"))       # secondi per tentativo
 PORTFOLIO_ATTEMPTS = int(os.environ.get("PORTFOLIO_ATTEMPTS", "3"))       # tentativi in tutto
+ORDERS_URL = os.environ.get("ORDERS_URL", "http://localhost:8004")
+ORDERS_TIMEOUT = float(os.environ.get("ORDERS_TIMEOUT", "30"))   # orders a sua volta chiama market-data e portfolio
+ORDERS_ATTEMPTS = int(os.environ.get("ORDERS_ATTEMPTS", "3"))
 PAUSE = float(os.environ.get("PAUSE", "0.5"))                              # prima pausa, poi raddoppia
 #Qui riprendiamo esattamente l'approccio del professore.
 

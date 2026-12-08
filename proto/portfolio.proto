@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package portfolio;
+
+service Portfolio {
+  // Applica un ordine a un portafoglio. Idempotente su order_id.
+  rpc ApplyOrder (ApplyOrderRequest) returns (ApplyOrderReply);
+}
+
+message ApplyOrderRequest {
+  string id     = 1;   // la chiave di idempotenza, generata da orders
+  string email        = 2;
+  int64  portfolio_nome = 3;
+  string symbol       = 4;
+  string side         = 5;   // "BUY" o "SELL"
+  int32  quantity     = 6;
+  int64  price_cents  = 7;   // l'ultima chiusura letta da market-data
+}
+
+message ApplyOrderReply {
+  bool   applied = 1;        // true: eseguito; false: rifiutato
+  string reason  = 2;        // es. "insufficient cash", "insufficient shares", "portfolio not found"
+  int64  cash_cents = 3;     // il cash dopo l'ordine
+}

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.db import Base, engine, get_session
 from app.models import Price, WatchlistItem   # importati: create_all crea le loro tabelle
 from sqlalchemy import select
+import yfinance as yf                 # opzione 1, in cima a main.py
 
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title="market-data")
@@ -22,6 +23,24 @@ def fetch_from_yahoo(symbol: str, period: str = Query("1mo", pattern="^(5d|1mo|3
     if not rows:
         raise HTTPException(status_code=404, detail="no data for this symbol")
     return rows
+
+
+
+
+@app.get("/price/{symbol}")
+def current_price(symbol: str):
+    """Prezzo attuale di un simbolo; a mercato chiuso è l'ultima chiusura."""
+    try:
+        price = yf.Ticker(symbol.upper()).fast_info["last_price"]
+    except KeyError:                               # Yahoo non conosce il simbolo
+        raise HTTPException(status_code=404, detail="no data for this symbol")
+    except Exception as exc:                       # rete assente, Yahoo che limita le richieste, ecc.
+        raise HTTPException(status_code=503, detail=f"price source not reachable: {exc}")
+    if not price:
+        raise HTTPException(status_code=404, detail="no data for this symbol")
+    return {"symbol": symbol.upper(), "price_cents": round(price * 100)}
+
+
 
 
 @app.post("/watchlist", response_model=FollowOut, status_code=201)

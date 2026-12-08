@@ -63,3 +63,6 @@ def delete_watchlist(email: str) -> None:
             raise MarketDataUnreachable()
         time.sleep(pause)
         pause *= 2
+
+
+
