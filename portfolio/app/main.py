@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.db import Base, engine, get_session
 from app.models import Portfolio, Azioni
-from app.schemas import PortfolioIn, PortfolioOut, AzioniIn
+from app.schemas import PortfolioIn, PortfolioOut, AzioniIn, AzioniOut
 from contextlib import asynccontextmanager
 from app.grpc_server import serve
 
@@ -113,6 +113,17 @@ def delete_user_portfolios(email: str, session: Session = Depends(get_session)):
         session.delete(portfolio)             # poi i portafogli
     session.commit()                          # tutto in una transazione
     return Response(status_code=204)
+
+#le azioni di un portafoglio
+@app.get("/portfolios/{pid}/azioni", response_model=list[AzioniOut])
+def read_azioni(pid: int, owner_email: str, session: Session = Depends(get_session)):
+    p = session.get(Portfolio, pid)
+    if p is None or p.email.lower() != owner_email.lower():
+        raise HTTPException(status_code=404, detail="portfolio not found")
+    return session.scalars(
+        select(Azioni).where(Azioni.portfolio_id == pid, Azioni.amount > 0)
+        .order_by(Azioni.symbol)
+    ).all()
 
 
 

@@ -88,3 +88,21 @@ def delete_portfolios(email: str) -> None:
             raise PortfolioUnreachable()
         time.sleep(pause)
         pause *= 2
+
+def get_azioni(pid: int, email: str) -> list[dict]:
+    """GET: sempre sicuro da ritentare."""
+    pause = PAUSE
+    for attempt in range(1, PORTFOLIO_ATTEMPTS + 1):
+        try:
+            r = httpx.get(f"{PORTFOLIO_URL}/portfolios/{pid}/azioni", params={"owner_email": email}, timeout=PORTFOLIO_TIMEOUT)
+            if r.status_code == 200:
+                return r.json()
+            if r.status_code == 404:
+                raise PortfolioNotFound()
+        except httpx.TransportError:
+            pass
+        if attempt == PORTFOLIO_ATTEMPTS:
+            raise PortfolioUnreachable()
+        time.sleep(pause)
+        pause *= 2
+

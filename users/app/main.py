@@ -225,3 +225,16 @@ def read_user_orders(email: str, session: Session = Depends(get_session)):
         return orders.get_orders(email)
     except orders.OrdersUnreachable:
         raise HTTPException(status_code=503, detail="orders service unavailable")
+
+@app.get("/users/{email}/portfolio/{pid}/azioni")
+def read_user_azioni(email: str, pid: int, session: Session = Depends(get_session)):
+    email = email.lower()
+    if session.scalar(select(User).where(User.email == email)) is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    session.close()
+    try:
+        return portfolio.get_azioni(pid,email)
+    except portfolio.PortfolioNotFound:
+        raise HTTPException(status_code=404, detail="portfolio not found")
+    except portfolio.PortfolioUnreachable:
+        raise HTTPException(status_code=503, detail="portfolio service unavailable")

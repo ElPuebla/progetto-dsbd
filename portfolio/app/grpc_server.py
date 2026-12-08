@@ -73,7 +73,7 @@ def serve() -> grpc.Server:
 # portfolio/app/grpc_server.py
 from concurrent import futures
 import grpc
-from sqlalchemy import select, update
+from sqlalchemy import select, update, delete
 from sqlalchemy.dialects.mysql import insert
 from sqlalchemy.exc import IntegrityError
 from app import portfolio_pb2, portfolio_pb2_grpc
@@ -129,8 +129,12 @@ class PortfolioService(portfolio_pb2_grpc.PortfolioServicer):
                                   .values(amount=Azioni.amount - q))
             if res.rowcount == 0:
                 return False, "insufficient shares"
+            
+            session.execute(delete(Azioni).where(Azioni.portfolio_id == pid, Azioni.symbol == sym,
+                                                 Azioni.amount == 0))
             session.execute(update(Portfolio).where(mine)
                             .values(capital_cents=Portfolio.capital_cents + cost))
+            
         return True, ""
 def serve() -> grpc.Server:
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))

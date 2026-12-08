@@ -67,3 +67,4 @@ def get_order(id: str, session: Session = Depends(get_session)):
 @app.get("/orders", response_model=list[OrderOut])
 def list_orders(email: str, session: Session = Depends(get_session)):
     return session.scalars(select(Order).where(Order.email == email.lower())).all()
+
