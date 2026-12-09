@@ -11,6 +11,8 @@ class MarketDataDown(Exception):
 class PortfolioNotFound(Exception):
     """portfolio ha risposto 404: l'utente non ha un portafoglio."""
 
+class PortfolioAlreadyExists(Exception):
+    """portfolio ha risposto 409: il portafoglio esiste già."""
 
 class PortfolioUnreachable(Exception):
     """Nessuna risposta utile dopo tutti i tentativi."""
@@ -26,6 +28,8 @@ def open_portfolio(email: str, request_key: str) -> dict:
                            timeout=PORTFOLIO_TIMEOUT)
             if r.status_code == 201:
                 return r.json()
+            if r.status_code == 409:
+                raise PortfolioAlreadyExists()
             raise PortfolioUnreachable()        # risposta inattesa: non si ritenta
         except httpx.ConnectError:              # server non raggiungibile: niente è stato creato
             pass

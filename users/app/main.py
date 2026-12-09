@@ -137,6 +137,8 @@ def open_user_portfolio(email: str, session: Session = Depends(get_session),
 
     try:
         return portfolio.open_portfolio(email, idempotency_key)
+    except portfolio.PortfolioAlreadyExists:
+        raise HTTPException(status_code=409, detail="portfolio already exists")
     except portfolio.PortfolioUnreachable:
         raise HTTPException(status_code=503, detail="portfolio service unavailable")
 

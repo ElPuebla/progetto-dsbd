@@ -46,7 +46,7 @@ def create_portfolio(data: PortfolioIn, session: Session = Depends(get_session),
                      idempotency_key: str | None = Header(default=None)):  # 1. legge l'header
     done = find_by_key(session, data.email, idempotency_key)   # 2. una SELECT sulla chiave, prima di tutto
     if done is not None:                            # chiave nota: una richiesta ripetuta
-        return done                                 # 3. il portafoglio del primo tentativo
+        raise HTTPException(status_code=409, detail="portfolio already exists")                                # 3. il portafoglio del primo tentativo
 
     portfolio = Portfolio(email=data.email, request_key=idempotency_key)
     session.add(portfolio)
