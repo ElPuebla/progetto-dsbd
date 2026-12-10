@@ -1,5 +1,4 @@
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
-from app.prices import fetch_history
 from app.schemas import PriceOut, WatchlistIn, WatchlistOut, FollowOut
 from sqlalchemy.dialects.mysql import insert
 from sqlalchemy.orm import Session
@@ -7,11 +6,90 @@ from app.db import Base, engine, get_session
 from app.models import Price, WatchlistItem   # importati: create_all crea le loro tabelle
 from sqlalchemy import select
 import yfinance as yf                 # opzione 1, in cima a main.py
+import logging
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
+from contextlib import asynccontextmanager
+from datetime import datetime
+from zoneinfo import ZoneInfo
+import pandas_market_calendars as mcal
+import yfinance as yf
+
+
+def fetch_history(symbol: str, period: str = "1mo") -> list[dict]:
+    """Scarica l'OHLCV giornaliero di un simbolo. Prezzi in centesimi interi."""
+    hist = yf.Ticker(symbol).history(period=period, interval="1d")
+    rows = []
+    for day, r in hist.iterrows():
+        rows.append({
+            "symbol": symbol.upper(),
+            "day": day.date(),                    # "day", non "date": come in PriceOut
+            "open_cents": round(r["Open"] * 100),
+            "high_cents": round(r["High"] * 100),
+            "low_cents": round(r["Low"] * 100),
+            "close_cents": round(r["Close"] * 100),
+            "volume": int(r["Volume"]),
+        })
+    return rows          # lista vuota: simbolo inesistente o nessun dato
+
+NEW_YORK = ZoneInfo("America/New_York")
+log = logging.getLogger(__name__)
+nyse = mcal.get_calendar("NYSE")
+
 
 Base.metadata.create_all(bind=engine)
-app = FastAPI(title="market-data")
+
+def collect_prices(email: str | None = None):
+    """Salva con current_price la riga di oggi: di un utente, o di tutti se email è None."""
+    now = datetime.now(NEW_YORK)
+    today = now.date()
+    schedule = nyse.schedule(start_date=today, end_date=today)
+    if schedule.empty or now < schedule.iloc[0]["market_open"]:
+        return                          # festivo, weekend o mercato non ancora aperto
+
+    sessions = get_session()
+    session = next(sessions)
+    try:
+        query = select(WatchlistItem.email, WatchlistItem.symbol).distinct()
+        if email is not None:
+            query = query.where(WatchlistItem.email == email)
+        pairs = session.execute(query).all()
+
+        for symbol in {p.symbol for p in pairs}:
+            try:
+                price = current_price(symbol)["price_cents"]
+                stmt = insert(WatchlistItem).values([
+                    {"email": p.email, "symbol": symbol, "day": today,
+                     "open_cents": price, "high_cents": price,
+                     "low_cents": price, "close_cents": price, "volume": 0}
+                    for p in pairs if p.symbol == symbol
+                ])
+                # se la riga di oggi esiste già, cambia solo la chiusura
+                session.execute(
+                    stmt.on_duplicate_key_update(close_cents=stmt.inserted.close_cents)
+                )
+                session.commit()
+            except Exception:
+                session.rollback()
+                log.exception("aggiornamento fallito per %s", symbol)
+    finally:
+        sessions.close()
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    scheduler = BackgroundScheduler()
+    scheduler.add_job(
+        collect_prices,
+        CronTrigger(day_of_week="mon-fri", hour=16, minute=0, timezone=NEW_YORK),
+        coalesce=True,
+        misfire_grace_time=3600,
+    )
+    scheduler.start()
+    yield
+    scheduler.shutdown()
+
+app = FastAPI(title="market-data", lifespan=lifespan)
 
 @app.get("/fetch/{symbol}", response_model=list[PriceOut])
 def fetch_from_yahoo(symbol: str, period: str = Query("1mo", pattern="^(5d|1mo|3mo|6mo|1y)$")):
@@ -81,6 +159,7 @@ def follow_symbol(data: WatchlistIn, session: Session = Depends(get_session)):
 @app.get("/watchlist/{email}", response_model=list[WatchlistOut])
 def read_watchlist(email: str, session: Session = Depends(get_session)):
     """I simboli seguiti da un utente, in ordine alfabetico. Lista vuota se non ne segue nessuno."""
+    collect_prices()#aggiorna i prezzi
     items = session.scalars(
         select(WatchlistItem).where(WatchlistItem.email == email).order_by(WatchlistItem.symbol)
     ).all()
@@ -122,3 +201,5 @@ def delete_user_watchlist(email: str, session: Session = Depends(get_session)):
         session.delete(item)          # segna ogni riga per la cancellazione
     session.commit()                  # una sola transazione: DELETE di tutte le righe
     return Response(status_code=204)
+
+

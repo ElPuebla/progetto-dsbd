@@ -20,3 +20,5 @@ psycopg[binary]==3.3.9
 yfinance
 PyMySQL>=1.1,<2
 cryptography
+apscheduler<4
+pandas_market_calendars
