@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 *.db
 *_pb2*.py
+*:Zone.Identifier
