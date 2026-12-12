@@ -19,3 +19,4 @@ class OrderOut(BaseModel):
     total_cents: int
     status: str
     reason: str
+    request_key: str | None = Field(default=None, max_length=64)

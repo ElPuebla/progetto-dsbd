@@ -9,6 +9,8 @@ from app.schemas import UserIn, UserOut, FollowIn, WatchlistItemOut, OrderReques
 from app import market_data, portfolio, orders
 
 
+from fastapi.responses import JSONResponse
+
 # Create missing database tables
 Base.metadata.create_all(bind=engine)
 
@@ -112,6 +114,7 @@ def follow_symbol(email: str, data: FollowIn, session: Session = Depends(get_ses
     except market_data.AlreadyFollowing:
         raise HTTPException(status_code=409, detail="symbol already in watchlist")
         
+        
 #stampa la watchlist di user
 @app.get("/users/{email}/watchlist", response_model=list[WatchlistItemOut])
 def read_watchlist(email: str, session: Session = Depends(get_session)):
@@ -128,10 +131,10 @@ def read_watchlist(email: str, session: Session = Depends(get_session)):
 
 
 #creazione del portafoglio
-@app.post("/users/{email}/portfolio", status_code=201)
+"""@app.post("/users/{email}/portfolio", status_code=201)
 def open_user_portfolio(email: str, session: Session = Depends(get_session),
                         idempotency_key: str = Header(min_length=1, max_length=64)):   # obbligatorio
-    """Apre un portafoglio per un utente registrato. La chiave arriva dal client nell'header."""
+    Apre un portafoglio per un utente registrato. La chiave arriva dal client nell'header.
     email = email.lower()
     if session.scalar(select(User).where(User.email == email)) is None:
         raise HTTPException(status_code=404, detail="user not found")
@@ -142,7 +145,24 @@ def open_user_portfolio(email: str, session: Session = Depends(get_session),
     except portfolio.PortfolioAlreadyExists:
         raise HTTPException(status_code=409, detail="portfolio already exists")
     except portfolio.PortfolioUnreachable:
+        raise HTTPException(status_code=503, detail="portfolio service unavailable")"""
+
+
+@app.post("/users/{email}/portfolio", status_code=201)
+def open_user_portfolio(email: str, session: Session = Depends(get_session),
+                        idempotency_key: str = Header(min_length=1, max_length=64)):   # obbligatorio
+    """Apre un portafoglio. Con una chiave già usata: 409 e il portafoglio esistente."""
+    email = email.lower()
+    if session.scalar(select(User).where(User.email == email)) is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    session.close()                                 # nessuna connessione durante la chiamata remota
+
+    try:
+        status, body = portfolio.open_portfolio(email, idempotency_key)
+    except portfolio.PortfolioUnreachable:
         raise HTTPException(status_code=503, detail="portfolio service unavailable")
+    return JSONResponse(status_code=status, content=body)
+
 
 #stampa il portafoglio di user
 @app.get("/users/{email}/portfolio")
@@ -201,9 +221,9 @@ def delete_user(email: str, session: Session = Depends(get_session)):
 
 #ordine del utente
 #l'utente inserisce un ordine
-@app.post("/users/{email}/orders", status_code=201)
+"""@app.post("/users/{email}/orders", status_code=201)
 def place_user_order(email: str, data: OrderRequest, session: Session = Depends(get_session)):
-    """Inserisce un ordine per un utente registrato: users -> orders -> market-data / portfolio."""
+    Inserisce un ordine per un utente registrato: users -> orders -> market-data / portfolio.
     email = email.lower()
     if session.scalar(select(User).where(User.email == email)) is None:
         raise HTTPException(status_code=404, detail="user not found")
@@ -216,6 +236,25 @@ def place_user_order(email: str, data: OrderRequest, session: Session = Depends(
     except orders.OrdersUnreachable:
         raise HTTPException(status_code=503,
                             detail="orders unavailable: check GET /users/{email}/orders before retrying")
+"""
+
+@app.post("/users/{email}/orders", status_code=201)
+def place_user_order(email: str, data: OrderRequest, session: Session = Depends(get_session),
+                    idempotency_key: str | None = Header(default=None)):   # obbligatorio
+    """Inserisce un ordine. Con una chiave già usata: 409 e l'ordine esistente."""
+    email = email.lower()
+    if session.scalar(select(User).where(User.email == email)) is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    session.close()
+
+    try:
+        status, body = orders.place_order(email, data.portfolio_nome, data.symbol,
+                                          data.side, data.quantity, idempotency_key)
+    except orders.OrderRefused as e:                 # 404 simbolo, 503 portfolio, ecc.
+        raise HTTPException(status_code=e.status, detail=e.detail)
+    except orders.OrdersUnreachable:
+        raise HTTPException(status_code=503, detail="orders unavailable, retry with the same Idempotency-Key")
+    return JSONResponse(status_code=status, content=body)
 
 #ordini dell'utente
 @app.get("/users/{email}/orders")

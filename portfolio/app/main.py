@@ -41,7 +41,7 @@ def find_by_key(session: Session, email: str, key: str | None) -> Portfolio | No
         select(Portfolio).where(Portfolio.email == email, Portfolio.request_key == key)
     ).first()
 
-@app.post("/portfolio", response_model=PortfolioOut, status_code=201)
+"""@app.post("/portfolio", response_model=PortfolioOut, status_code=201)
 def create_portfolio(data: PortfolioIn, session: Session = Depends(get_session),
                      idempotency_key: str | None = Header(default=None)):  # 1. legge l'header
     done = find_by_key(session, data.email, idempotency_key)   # 2. una SELECT sulla chiave, prima di tutto
@@ -59,7 +59,34 @@ def create_portfolio(data: PortfolioIn, session: Session = Depends(get_session),
             return done
         raise HTTPException(status_code=409, detail="portfolio not created, retry")
     session.refresh(portfolio)                      # carica id, cash e stato assegnati dal database
-    return portfolio
+    return portfolio"""
+
+
+@app.post("/portfolio", response_model=PortfolioOut, status_code=201)
+def create_portfolio(data: PortfolioIn, session: Session = Depends(get_session),
+                     idempotency_key: str | None = Header(default=None)):
+    done = find_by_key(session, data.email, idempotency_key)   # chiave già vista?
+    if done is None:
+        portfolio = Portfolio(email=data.email, request_key=idempotency_key)
+        session.add(portfolio)
+        try:
+            session.commit()                        # portafoglio e chiave in una transazione
+            session.refresh(portfolio)
+            return portfolio                        # 201: creato adesso
+        except IntegrityError:                      # stessa chiave salvata in parallelo
+            session.rollback()
+            done = find_by_key(session, data.email, idempotency_key)
+            if done is None:
+                raise HTTPException(status_code=409, detail="portfolio not created, retry")
+    # richiesta ripetuta: 409 + il portafoglio creato dal primo tentativo
+    raise HTTPException(status_code=409, detail={
+        "msg": "portfolio already exists",
+        "portfolio": {"id": done.id, "email": done.email,
+                      "capital_cents": done.capital_cents, "request_key": done.request_key},
+    })
+
+
+
 
 @app.get("/portfolio/{email}", response_model=list[PortfolioOut])
 def read_portfolio_user(email: str, session: Session = Depends(get_session)):

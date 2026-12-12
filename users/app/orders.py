@@ -16,7 +16,8 @@ class OrderRefused(Exception):
         self.status, self.detail = status, detail
 
 
-def place_order(email: str, portfolio_nome: int, symbol: str, side: str, quantity: int) -> dict:
+def place_order(email: str, portfolio_nome: int, symbol: str, side: str, quantity: int,
+                request_key: str) -> tuple[int, dict]:
     """POST NON idempotente: si ritenta solo se la richiesta non è proprio partita."""
     pause = PAUSE
     for attempt in range(1, ORDERS_ATTEMPTS + 1):
@@ -24,6 +25,7 @@ def place_order(email: str, portfolio_nome: int, symbol: str, side: str, quantit
             r = httpx.post(f"{ORDERS_URL}/orders",
                            json={"email": email, "portfolio_nome": portfolio_nome, "symbol": symbol,
                                  "side": side, "quantity": quantity},
+                           headers={"Idempotency-Key": request_key},
                            timeout=ORDERS_TIMEOUT)
         except httpx.ConnectError:              # connessione rifiutata: orders non ha ricevuto nulla
             if attempt == ORDERS_ATTEMPTS:
@@ -34,7 +36,7 @@ def place_order(email: str, portfolio_nome: int, symbol: str, side: str, quantit
         except httpx.TransportError:            # timeout DOPO l'invio: l'ordine potrebbe esistere già
             raise OrdersUnreachable()           # ritentare creerebbe un secondo ordine
         if r.status_code == 201:
-            return r.json()
+            return 201, r.json()
         try:
             detail = r.json().get("detail", "")
         except ValueError:

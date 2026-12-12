@@ -27,9 +27,9 @@ def open_portfolio(email: str, request_key: str) -> dict:
                            headers={"Idempotency-Key": request_key},
                            timeout=PORTFOLIO_TIMEOUT)
             if r.status_code == 201:
-                return r.json()
+                return 201, r.json()
             if r.status_code == 409:
-                raise PortfolioAlreadyExists()
+                return 409, r.json()["detail"]  # {"msg": ..., "portfolio": {...}}
             raise PortfolioUnreachable()        # risposta inattesa: non si ritenta
         except httpx.ConnectError:              # server non raggiungibile: niente è stato creato
             pass
