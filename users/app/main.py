@@ -8,6 +8,7 @@ from app.schemas import UserIn, UserOut, FollowIn, WatchlistItemOut, OrderReques
 from app import market_data, portfolio, orders
 from fastapi.responses import JSONResponse
 
+#user
 
 Base.metadata.create_all(bind=engine)
 
