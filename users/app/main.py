@@ -32,7 +32,7 @@ def create_user(data: UserIn, session: Session = Depends(get_session)):
 #1. preso spunto dal prof
 @app.post("/users", response_model=UserOut, status_code=201)
 def create_user(data: UserIn, session: Session = Depends(get_session)):
-    user = User(**data.model_dump())
+    user = User(email=data.email.lower(), nome_utente=data.nome_utente)
     session.add(user)
     try:
         session.commit()
@@ -109,7 +109,9 @@ def follow_symbol(email: str, data: FollowIn, session: Session = Depends(get_ses
         raise HTTPException(status_code=404, detail="unknown symbol")
     except market_data.MarketDataUnreachable:
         raise HTTPException(status_code=503, detail="market-data is not reachable")
-
+    except market_data.AlreadyFollowing:
+        raise HTTPException(status_code=409, detail="symbol already in watchlist")
+        
 #stampa la watchlist di user
 @app.get("/users/{email}/watchlist", response_model=list[WatchlistItemOut])
 def read_watchlist(email: str, session: Session = Depends(get_session)):

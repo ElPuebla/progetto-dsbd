@@ -27,7 +27,6 @@ services:
       - "8002:8002"
     environment:
       DATABASE_URL: mysql+pymysql://app:${DB_PASSWORD}@db-market-data:3306/market_data
-      TWELVE_DATA_API_KEY: ${TWELVE_DATA_API_KEY:-}   # la chiave della fonte esterna, da .env
     networks:
       - default
       - market-data-db

@@ -5,6 +5,8 @@ import httpx
 
 from app.config import MARKET_DATA_ATTEMPTS, MARKET_DATA_TIMEOUT, MARKET_DATA_URL, PAUSE
 
+class AlreadyFollowing(Exception):
+    """market-data ha risposto 409: il titolo è già nella watchlist."""
 
 class UnknownSymbol(Exception):
     """market-data ha risposto 404: il simbolo non esiste."""
@@ -25,6 +27,8 @@ def follow(email: str, symbol: str) -> dict:
                 return r.json()                 # il JSON con lo storico
             if r.status_code == 404:
                 raise UnknownSymbol()
+            if r.status_code == 409:
+                raise AlreadyFollowing()
         except httpx.TransportError:
             pass
         if attempt == MARKET_DATA_ATTEMPTS:
