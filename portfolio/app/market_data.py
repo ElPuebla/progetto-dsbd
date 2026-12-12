@@ -1,18 +1,8 @@
-"""Il client di market-data usato da portfolio: GET /price con timeout e retry."""
-import time
-
-import httpx
-
+import time, httpx
 from app.config import MARKET_DATA_ATTEMPTS, MARKET_DATA_TIMEOUT, MARKET_DATA_URL, PAUSE
 
-
 class UnknownSymbol(Exception):
-    """market-data ha risposto 404: nessun prezzo per il simbolo."""
-
-
 class MarketDataUnreachable(Exception):
-    """Nessuna risposta utile dopo tutti i tentativi."""
-
 
 def get_price(symbol: str) -> int:
     pause = PAUSE

@@ -1,5 +1,3 @@
-#definiamo i dati che l'utente può inviare e ricevere
-
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 
 class PortfolioIn(BaseModel):
@@ -15,7 +13,7 @@ class AzioniIn(BaseModel):
     amount: int = Field(gt=0)
 
 class AzioniOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)   # legge direttamente da Azioni
+    model_config = ConfigDict(from_attributes=True)   
     portfolio_id: int
     symbol: str
     amount: int

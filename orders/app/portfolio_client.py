@@ -1,21 +1,17 @@
-"""Il client gRPC di portfolio: ApplyOrder con deadline e retry."""
-import time
-
-import grpc
-
+import time,grpc
 from app import portfolio_pb2, portfolio_pb2_grpc
 from app.config import PORTFOLIO_GRPC_ADDRESS, PORTFOLIO_ATTEMPTS, PORTFOLIO_TIMEOUT, PAUSE
 
-channel = grpc.insecure_channel(PORTFOLIO_GRPC_ADDRESS)     # "portfolio:50051" dal compose
+channel = grpc.insecure_channel(PORTFOLIO_GRPC_ADDRESS)     
 stub = portfolio_pb2_grpc.PortfolioStub(channel)
 
 RETRYABLE = {grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED}
 
 def apply_order(id, email, portfolio_nome, symbol, side, quantity, price_cents):
     request = portfolio_pb2.ApplyOrderRequest(
-        id=id,                       # nome del campo nel .proto = valore di Order.id
+        id=id,                       
         email=email,
-        portfolio_nome=portfolio_nome,     # int64 nel .proto
+        portfolio_nome=portfolio_nome,     
         symbol=symbol,
         side=side,
         quantity=quantity,

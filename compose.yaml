@@ -1,9 +1,8 @@
-# Paper trading: users, market-data, portfolio e orders, ognuno con il suo MySQL
 name: paper-trading
 
 services:
   users:
-    build: ./users                       # contesto di build, con ./users/Dockerfile
+    build: ./users
     image: users:1.0
     ports:
       - "8001:8001"
@@ -13,12 +12,12 @@ services:
       PORTFOLIO_URL: http://portfolio:8003  
       ORDERS_URL: http://orders:8004
     networks:
-      - default                          # con gli altri servizi, che lo chiamano
-      - users-db                         # con il suo database
+      - default                         
+      - users-db                        
     depends_on:
       db-users:
-        condition: service_healthy       # aspetta l'health check di db-users
-    restart: on-failure                  # il database può ancora cadere dopo
+        condition: service_healthy      
+    restart: on-failure                 
 
   market-data:
     build: ./market-data
@@ -37,11 +36,11 @@ services:
 
   portfolio:
     build: 
-      context: .                        # tutto il progetto: così la build vede anche proto/
+      context: .                        
       dockerfile: portfolio/Dockerfile
     image: portfolio:1.0
     ports:
-      - "8003:8003"                      # HTTP; la gRPC (50051) resta interna alla rete
+      - "8003:8003"                     
     environment:
       DATABASE_URL: mysql+pymysql://app:${DB_PASSWORD}@db-portfolio:3306/portfolio
       MARKET_DATA_URL: http://market-data:8002
@@ -49,13 +48,13 @@ services:
       - default
       - portfolio-db
     depends_on:
-      db-portfolio:                      # users è chiamato a ogni richiesta, non all'avvio
+      db-portfolio:                     
         condition: service_healthy
     restart: on-failure
 
   orders:
     build: 
-      context: .                        # tutto il progetto: così la build vede anche proto/
+      context: .                        
       dockerfile: orders/Dockerfile
     image: orders:1.0
     ports:
@@ -77,24 +76,24 @@ services:
     environment:
       MYSQL_DATABASE: users
       MYSQL_USER: app
-      MYSQL_PASSWORD: ${DB_PASSWORD:?imposta DB_PASSWORD in .env}   # errore se manca o è vuota
+      MYSQL_PASSWORD: ${DB_PASSWORD:?imposta DB_PASSWORD in .env}   
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
     volumes:
       - users-data:/var/lib/mysql
     networks:
-      - users-db                         # non su default: gli altri servizi non lo raggiungono
+      - users-db                         
     healthcheck:
-      # -h 127.0.0.1: via TCP, così il server temporaneo del primo avvio non conta come pronto
+      
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
-      interval: 5s                       # ogni quanto gira il test
-      timeout: 3s                        # quanto può durare un test
-      retries: 10                        # fallimenti di fila prima di unhealthy
-      start_period: 20s                  # i fallimenti in questo tempo non contano
+      interval: 5s                      
+      timeout: 3s                       
+      retries: 10                       
+      start_period: 20s                 
 
   db-market-data:
     image: mysql:8
     environment:
-      MYSQL_DATABASE: market_data        # trattino basso: in MySQL il trattino richiede le virgolette
+      MYSQL_DATABASE: market_data       
       MYSQL_USER: app
       MYSQL_PASSWORD: ${DB_PASSWORD:?imposta DB_PASSWORD in .env}
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
@@ -145,7 +144,7 @@ services:
       retries: 10
       start_period: 20s
 
-networks:                                # default viene creata comunque
+networks:                               
   users-db:
   market-data-db:
   portfolio-db:

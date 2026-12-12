@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
 class OrderIn(BaseModel):
+    
     email: str
     portfolio_nome: int
     symbol: str = Field(min_length=1, max_length=16)
@@ -8,7 +9,8 @@ class OrderIn(BaseModel):
     quantity: int = Field(gt=0)
 
 class OrderOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)   # legge direttamente da Order
+
+    model_config = ConfigDict(from_attributes=True)   
     id: str
     email: str
     portfolio_nome: int
