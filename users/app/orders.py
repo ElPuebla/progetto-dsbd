@@ -1,9 +1,9 @@
 import time, httpx
 from app.config import ORDERS_ATTEMPTS, ORDERS_TIMEOUT, ORDERS_URL, PAUSE
 
-class OrdersUnreachable(Exception):
+class OrdersUnreachable(Exception):pass
 class OrderRefused(Exception):
-    
+
     def __init__(self, status: int, detail: str):
         self.status, self.detail = status, detail
 

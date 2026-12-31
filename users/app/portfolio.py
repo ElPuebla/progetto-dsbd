@@ -2,10 +2,10 @@ import time, httpx
 from app.config import PAUSE, PORTFOLIO_ATTEMPTS, PORTFOLIO_TIMEOUT, PORTFOLIO_URL
 from urllib.parse import quote
 
-class MarketDataDown(Exception):
-class PortfolioNotFound(Exception):
-class PortfolioAlreadyExists(Exception):
-class PortfolioUnreachable(Exception):
+class MarketDataDown(Exception):pass
+class PortfolioNotFound(Exception):pass
+class PortfolioAlreadyExists(Exception):pass
+class PortfolioUnreachable(Exception):pass
     
 def open_portfolio(email: str, request_key: str) -> dict:
     
