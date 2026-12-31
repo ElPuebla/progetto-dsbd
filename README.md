@@ -1,4 +1,4 @@
-# Paper Trading – Homework 1 DSBD 2026/27
+# Paper Trading – Homework 2 DSBD 2026/27
 
 Progetto di:
 
