@@ -138,9 +138,9 @@ def delete_user(email: str, session: Session = Depends(get_session)):
     return Response(status_code=204)
 
 
-@app.post("/users/{email}/orders", status_code=201)
+@app.post("/users/{email}/orders", status_code=202)
 def place_user_order(email: str, data: OrderRequest, session: Session = Depends(get_session),
-                    idempotency_key: str | None = Header(default=None)):   
+                    idempotency_key: str = Header(min_length=1, max_length=64)):   
 
     email = email.lower()
     if session.scalar(select(User).where(User.email == email)) is None:
@@ -167,6 +167,21 @@ def read_user_orders(email: str, session: Session = Depends(get_session)):
 
     try:
         return orders.get_orders(email)
+    except orders.OrdersUnreachable:
+        raise HTTPException(status_code=503, detail="orders service unavailable")
+
+@app.get("/users/{email}/orders/{order_id}")
+def read_user_order(email: str, order_id: str, session: Session = Depends(get_session)):
+
+    email = email.lower()
+    if session.scalar(select(User).where(User.email == email)) is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    session.close()
+
+    try:
+        return orders.get_order(email, order_id)
+    except orders.OrderNotFound:
+        raise HTTPException(status_code=404, detail="order not found")
     except orders.OrdersUnreachable:
         raise HTTPException(status_code=503, detail="orders service unavailable")
 

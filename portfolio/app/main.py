@@ -5,20 +5,11 @@ from sqlalchemy.orm import Session
 from app.db import Base, engine, get_session
 from app.models import Portfolio, Azioni
 from app.schemas import PortfolioIn, PortfolioOut, AzioniIn, AzioniOut
-from contextlib import asynccontextmanager
-from app.grpc_server import serve
 from app import market_data
 
 Base.metadata.create_all(bind=engine)
 
-@asynccontextmanager
-async def lifespan(app):
-    server = serve()
-    yield
-    server.stop(grace=2)
-
-
-app = FastAPI(title="portfolio", lifespan=lifespan)
+app = FastAPI(title="portfolio")
 
 def find_by_key(session: Session, email: str, key: str | None) -> Portfolio | None:
     if key is None:
@@ -131,6 +122,4 @@ def read_value(pid: int, owner_email: str, session: Session = Depends(get_sessio
             "stocks_value_cents": stocks_value,
             "total_cents": cash + stocks_value,
             "positions": positions,
-            "missing_prices": missing}           
-
-
+            "missing_prices": missing}

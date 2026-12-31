@@ -3,7 +3,7 @@ name: paper-trading
 services:
   users:
     build: ./users
-    image: users:1.0
+    image: users:2.0
     ports:
       - "8001:8001"
     environment:
@@ -38,7 +38,7 @@ services:
     build: 
       context: .                        
       dockerfile: portfolio/Dockerfile
-    image: portfolio:1.0
+    image: portfolio:2.0
     ports:
       - "8003:8003"                     
     environment:
@@ -56,19 +56,56 @@ services:
     build: 
       context: .                        
       dockerfile: orders/Dockerfile
-    image: orders:1.0
+    image: orders:2.0
     ports:
       - "8004:8004"
     environment:
       DATABASE_URL: mysql+pymysql://app:${DB_PASSWORD}@db-orders:3306/orders
       MARKET_DATA_URL: http://market-data:8002
-      PORTFOLIO_GRPC_ADDRESS: portfolio:50051
     networks:
       - default
       - orders-db
     depends_on:
       db-orders:
         condition: service_healthy
+    restart: on-failure
+
+  orders-worker:                        # stessa immagine di orders, comando diverso
+    build:
+      context: .
+      dockerfile: orders/Dockerfile
+    image: orders:2.0
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: mysql+pymysql://app:${DB_PASSWORD}@db-orders:3306/orders
+      KAFKA_BOOTSTRAP: kafka:9092
+    networks:
+      - default
+      - orders-db
+    depends_on:
+      db-orders:
+        condition: service_healthy
+      kafka-topics:
+        condition: service_completed_successfully
+    restart: on-failure
+
+  portfolio-consumer:                   # stessa immagine di portfolio, comando diverso
+    build:
+      context: .
+      dockerfile: portfolio/Dockerfile
+    image: portfolio:2.0
+    command: ["python", "-m", "app.consumer"]
+    environment:
+      DATABASE_URL: mysql+pymysql://app:${DB_PASSWORD}@db-portfolio:3306/portfolio
+      KAFKA_BOOTSTRAP: kafka:9092
+    networks:
+      - default
+      - portfolio-db
+    depends_on:
+      db-portfolio:
+        condition: service_healthy
+      kafka-topics:
+        condition: service_completed_successfully
     restart: on-failure
 
   db-users:

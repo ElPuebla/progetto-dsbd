@@ -1,8 +1,8 @@
 import time, httpx
 from app.config import MARKET_DATA_ATTEMPTS, MARKET_DATA_TIMEOUT, MARKET_DATA_URL, PAUSE
 
-class UnknownSymbol(Exception):
-class MarketDataUnreachable(Exception):
+class UnknownSymbol(Exception):pass
+class MarketDataUnreachable(Exception):pass
 
 def get_price(symbol: str) -> int:
     pause = PAUSE
